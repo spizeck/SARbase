@@ -51,7 +51,7 @@
     "@firebase/app": "^0.16.2",
     "@firebase/auth": "^1.13.6",
     "@prisma/client": "^6.19.3",
-    "@sentry/nextjs": "^11.8.0",
+    "@sentry/nextjs": "^11.23.0",
     "firebase-admin": "^14.5.0",
     "libphonenumber-js": "^1.13.14",
     "next": "^16.5.0",
