@@ -11,7 +11,13 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-import yaml from "js-yaml";
+import {
+  defineScalarTag,
+  defineSequenceTag,
+  JSON_SCHEMA,
+  load,
+  NOT_RESOLVED,
+} from "js-yaml";
 import { describe, expect, it } from "vitest";
 
 const TEMPLATE_PATH = path.join(__dirname, "guardduty-scan-events.yaml");
@@ -37,26 +43,29 @@ const CFN_FUNCTIONS = [
 ] as const;
 
 const cfnTypes = CFN_FUNCTIONS.flatMap((name) => [
-  new yaml.Type(`!${name}`, {
-    kind: "scalar",
-    resolve: () => true,
-    construct: (v) => ({ [`Fn::${name}`]: v }),
+  defineScalarTag<Record<string, unknown>>(`!${name}`, {
+    resolve: (source, isExplicit) =>
+      isExplicit ? { [`Fn::${name}`]: source } : NOT_RESOLVED,
+    identify: () => false,
   }),
-  new yaml.Type(`!${name}`, {
-    kind: "sequence",
-    resolve: () => true,
-    construct: (v) => ({ [`Fn::${name}`]: v }),
+  defineSequenceTag<unknown[], Record<string, unknown>>(`!${name}`, {
+    create: () => [],
+    addItem: (carrier, item) => {
+      carrier.push(item);
+    },
+    finalize: (carrier) => ({ [`Fn::${name}`]: carrier }),
+    identify: () => false,
   }),
 ]);
-const cfnRef = new yaml.Type("!Ref", {
-  kind: "scalar",
-  resolve: () => true,
-  construct: (v) => ({ Ref: v }),
+const cfnRef = defineScalarTag<Record<string, unknown>>("!Ref", {
+  resolve: (source, isExplicit) =>
+    isExplicit ? { Ref: source } : NOT_RESOLVED,
+  identify: () => false,
 });
-const cfnSchema = yaml.JSON_SCHEMA.extend([...cfnTypes, cfnRef]);
+const cfnSchema = JSON_SCHEMA.withTags(cfnTypes, cfnRef);
 
 export function loadTemplate() {
-  return yaml.load(readFileSync(TEMPLATE_PATH, "utf8"), {
+  return load(readFileSync(TEMPLATE_PATH, "utf8"), {
     schema: cfnSchema,
     filename: TEMPLATE_PATH,
   }) as Record<string, unknown>;
